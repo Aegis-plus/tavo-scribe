@@ -1,0 +1,11 @@
+{
+  "name": "tavo-scribe",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/engine.test.js && node tests/ui.test.js",
+    "build": "scripts/build.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

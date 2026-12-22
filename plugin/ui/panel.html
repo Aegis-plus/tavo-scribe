@@ -1,0 +1,584 @@
+<style>
+  #scribe-root {
+    --sc-bg: #f4f6f7; --sc-card: #ffffff; --sc-text: #1b2327; --sc-soft: #5a676e; --sc-line: #d6dde0;
+    --sc-accent: #17607a; --sc-on-accent: #ffffff; --sc-tint: #e0edf2; --sc-danger: #a8322a;
+    --sc-add: #d5eedd; --sc-add-text: #12502b; --sc-del: #f8dcd9; --sc-del-text: #7c241d;
+    position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; top: var(--tavo-inset-top-bar, 0px);
+    box-sizing: border-box;
+    display: flex; flex-direction: column; background: var(--sc-bg); color: var(--sc-text);
+    font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    text-align: start; -webkit-text-size-adjust: 100%;
+  }
+  #scribe-root.sc-dark {
+    --sc-bg: #12181b; --sc-card: #1b2327; --sc-text: #e6ecee; --sc-soft: #9aa8ae; --sc-line: #323d42;
+    --sc-accent: #7cc4dd; --sc-on-accent: #0c2029; --sc-tint: #20363f; --sc-danger: #f0968d;
+    --sc-add: #1d4530; --sc-add-text: #c5efd3; --sc-del: #50282a; --sc-del-text: #f7cdc9;
+  }
+  #scribe-root[hidden], #scribe-root [hidden] { display: none !important; }
+  #scribe-root *, #scribe-root *::before { box-sizing: border-box; }
+  #scribe-root button, #scribe-root textarea { font: inherit; color: inherit; margin: 0; letter-spacing: normal; text-transform: none; text-shadow: none; }
+  #scribe-root button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #scribe-root :focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+  #scribe-root svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  #scribe-root p { margin: 0; }
+
+  .sc-head { display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 16px; border-bottom: 1px solid var(--sc-line); background: var(--sc-card); flex: none; }
+  .sc-head-title { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #scribe-root .sc-icon { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--sc-soft); flex: none; padding: 0; }
+  #scribe-root .sc-icon[aria-pressed="true"] { color: var(--sc-accent); background: var(--sc-tint); }
+
+  .sc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .sc-col { width: 100%; max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .sc-user { align-self: flex-end; max-width: 85%; background: var(--sc-tint); border-radius: 12px; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sc-ai { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .sc-text { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+  .sc-text p { white-space: pre-wrap; }
+  .sc-text h4 { margin: 4px 0 0; font-size: 15px; font-weight: 650; }
+  .sc-text ul, .sc-text ol { margin: 0; padding-inline-start: 22px; }
+  .sc-text ul { list-style: disc; }
+  .sc-text ol { list-style: decimal; }
+  .sc-text li { margin: 2px 0; }
+  .sc-text code { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--sc-tint); border-radius: 4px; padding: 1px 4px; }
+  .sc-tool { color: var(--sc-soft); font-size: 13px; overflow-wrap: anywhere; }
+
+  .sc-card { background: var(--sc-card); border: 1px solid var(--sc-line); border-radius: 12px; min-width: 0; }
+  .sc-card-head { padding: 12px 14px 10px; }
+  .sc-kind { font-size: 13px; color: var(--sc-soft); }
+  .sc-kind.sc-red { color: var(--sc-danger); }
+  .sc-name { font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+  .sc-fields { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .sc-label { font-size: 13px; color: var(--sc-soft); margin-bottom: 2px; }
+  .sc-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sc-value.sc-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+  .sc-value ins { background: var(--sc-add); color: var(--sc-add-text); text-decoration: none; border-radius: 3px; }
+  .sc-value del { background: var(--sc-del); color: var(--sc-del-text); text-decoration: line-through; border-radius: 3px; }
+  .sc-value del + ins { margin-inline-start: 4px; }
+  .sc-skip { color: var(--sc-soft); }
+  #scribe-root .sc-link { background: none; border: 0; padding: 6px 0; min-height: 32px; color: var(--sc-accent); font-size: 14px; font-weight: 550; text-align: start; }
+  .sc-entry { border-top: 1px solid var(--sc-line); padding-top: 10px; }
+  .sc-entry-name { font-weight: 600; overflow-wrap: anywhere; }
+  .sc-entry-mark { font-weight: 400; font-size: 13px; color: var(--sc-soft); margin-inline-start: 6px; }
+  .sc-keys { font-size: 13px; color: var(--sc-soft); overflow-wrap: anywhere; margin-bottom: 4px; }
+  .sc-notice { margin: 0 14px 12px; font-size: 14px; color: var(--sc-danger); overflow-wrap: anywhere; }
+  .sc-hint { margin: 0 14px 12px; font-size: 14px; color: var(--sc-soft); }
+  .sc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--sc-line); }
+  .sc-state { font-size: 14px; color: var(--sc-soft); margin-inline-end: auto; }
+  #scribe-root .sc-btn { min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--sc-line); background: transparent; font-weight: 550; font-size: 14px; line-height: 1.3; }
+  #scribe-root .sc-btn.sc-main { background: var(--sc-accent); border-color: var(--sc-accent); color: var(--sc-on-accent); }
+  #scribe-root .sc-btn.sc-main.sc-red { background: var(--sc-danger); border-color: var(--sc-danger); color: var(--sc-card); }
+  #scribe-root .sc-btn:disabled { opacity: .55; cursor: default; }
+  #scribe-root .sc-input { width: 100%; display: block; background: var(--sc-bg); border: 1px solid var(--sc-line); border-radius: 8px; padding: 8px 10px; font-size: 16px; line-height: 1.45; resize: vertical; min-height: 42px; }
+  .sc-edit-entry { display: flex; flex-direction: column; gap: 8px; }
+
+  .sc-error { border: 1px solid var(--sc-line); border-radius: 12px; background: var(--sc-card); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .sc-detail { font-size: 13px; color: var(--sc-soft); overflow-wrap: anywhere; }
+  .sc-busy { color: var(--sc-soft); font-size: 14px; }
+  .sc-busy::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-accent); margin-inline-end: 8px; animation: sc-pulse 1.4s ease-in-out infinite; }
+  @keyframes sc-pulse { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .sc-busy::before { animation: none; } }
+
+  .sc-empty { padding-top: 12px; display: flex; flex-direction: column; gap: 14px; }
+  .sc-empty h3 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 650; }
+  .sc-starts { display: flex; flex-direction: column; border: 1px solid var(--sc-line); border-radius: 12px; background: var(--sc-card); overflow: hidden; }
+  #scribe-root .sc-row { display: block; width: 100%; background: none; border: 0; border-top: 1px solid var(--sc-line); border-radius: 0; padding: 12px 14px; text-align: start; min-height: 48px; }
+  #scribe-root .sc-row:first-child { border-top: 0; }
+  #scribe-root .sc-starts .sc-row:focus-visible, #scribe-root .sc-past .sc-row:focus-visible { outline-offset: -3px; }
+
+  .sc-past { display: flex; border-top: 1px solid var(--sc-line); }
+  .sc-past:first-child { border-top: 0; }
+  #scribe-root .sc-past .sc-row { border: 0; flex: 1; min-width: 0; }
+  .sc-past-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc-past.sc-now .sc-past-title { font-weight: 650; }
+  .sc-past-date { display: block; font-size: 13px; color: var(--sc-soft); }
+
+  .sc-foot { flex: none; border-top: 1px solid var(--sc-line); background: var(--sc-card); padding-bottom: var(--tavo-inset-bottom-safe, 0px); }
+  #scribe-past { padding-bottom: calc(16px + var(--tavo-inset-bottom-safe, 0px)); }
+  .sc-compose { max-width: 760px; margin: 0 auto; padding: 8px 12px; display: flex; gap: 8px; align-items: flex-end; }
+  #scribe-root .sc-compose textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 180px; resize: none; background: var(--sc-bg); border: 1px solid var(--sc-line); border-radius: 12px; padding: 10px 12px; font-size: 16px; line-height: 1.4; }
+  #scribe-root textarea::placeholder { color: var(--sc-soft); opacity: 1; }
+  #scribe-root .sc-send { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: var(--sc-accent); color: var(--sc-on-accent); }
+  #scribe-root .sc-send:disabled { opacity: .45; cursor: default; }
+</style>
+
+<section id="scribe-root" role="dialog" hidden>
+  <header class="sc-head">
+    <div class="sc-head-title" id="scribe-title"></div>
+    <button class="sc-icon" id="scribe-new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="sc-icon" id="scribe-history" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+    <button class="sc-icon" id="scribe-settings" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg></button>
+    <button class="sc-icon" id="scribe-close" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="sc-scroll" id="scribe-scroll">
+    <div class="sc-col" id="scribe-list"></div>
+    <div class="sc-col" id="scribe-past" hidden></div>
+  </div>
+  <footer class="sc-foot" id="scribe-foot">
+    <div class="sc-compose">
+      <textarea id="scribe-input" rows="1"></textarea>
+      <button class="sc-send" id="scribe-send" type="button"></button>
+    </div>
+  </footer>
+</section>
+
+<script>
+(function () {
+  'use strict';
+  const PLUGIN_ID = 'scribe.library-agent';
+  const $ = (id) => document.getElementById('scribe-' + id);
+  const t = (key, params) => tavo.plugin.i18n.t(key, params);
+  const root = $('root');
+  const list = $('list');
+  const past = $('past');
+  const scroll = $('scroll');
+  const input = $('input');
+  const LONG = ['description', 'personality', 'scenario', 'firstMes', 'mesExample', 'systemPrompt', 'postHistoryInstructions',
+    'creatorNotes', 'alternateGreetings', 'groupOnlyGreetings'];
+  const ORDER = ['name', 'nickname', 'tags', 'active'].concat(LONG, ['creator', 'characterVersion']);
+  const LISTS = ['alternateGreetings', 'groupOnlyGreetings'];
+  const SEND = 'M12 19V5M6 11l6-6 6 6';
+  const STOP = 'M7 7h10v10H7z';
+
+  let state = null;
+  let showPast = false;
+  let askDelete = null;
+  let nodes = new Map();
+  let seenSession = null;
+  const drafts = {};   // unsaved text on cards being edited, by session and card
+  const sent = {};     // the same text while the engine checks it
+  const opened = {};   // expanded texts
+  let ticker = null;
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function button(cls, text, onclick) {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.onclick = onclick;
+    return b;
+  }
+  function icon(path) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', path);
+    svg.appendChild(p);
+    return svg;
+  }
+  const cmd = (c, data) => tavo.plugin.emit('scribe-cmd', Object.assign({ c }, data || {}));
+  const go = (path) => Promise.resolve(tavo.utils.openUrl('tav://app' + path)).catch(() => tavo.utils.toast(t('error.link')));
+
+  // -------------------------------------------------------------- theme
+  function applyTheme() {
+    let mode = tavo.plugin.config.get('theme');
+    if (mode !== 'light' && mode !== 'dark') {
+      const bubble = document.querySelector('.tavo-character-bubble-content');
+      const rgb = bubble && getComputedStyle(bubble).color.match(/[\d.]+/g);
+      const light = rgb && (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) > 140;
+      mode = rgb ? (light ? 'dark' : 'light') : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    root.classList.toggle('sc-dark', mode === 'dark');
+  }
+
+  // -------------------------------------------------------------- text
+  function inline(parent, text) {
+    const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*)/g;
+    let at = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      parent.append(text.slice(at, m.index));
+      const s = m[0];
+      if (s.startsWith('**')) parent.append(el('strong', '', s.slice(2, -2)));
+      else if (s[0] === '`') parent.append(el('code', '', s.slice(1, -1)));
+      else parent.append(el('em', '', s.slice(1, -1)));
+      at = re.lastIndex;
+    }
+    parent.append(text.slice(at));
+  }
+  function prose(text) {
+    const box = el('div', 'sc-text');
+    let open = null;
+    let kind = '';
+    for (const line of text.split('\n')) {
+      const h = line.match(/^#{1,6}\s+(.*)/);
+      const ul = line.match(/^\s*[-*\u2022]\s+(.*)/);
+      const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+      const next = h ? 'h' : ul ? 'ul' : ol ? 'ol' : line.trim() ? 'p' : '';
+      if (!next) { open = null; kind = ''; continue; }
+      if (next === 'h') { const n = el('h4'); inline(n, h[1]); box.append(n); open = null; kind = ''; continue; }
+      if (next === 'p') {
+        if (kind === 'p') open.append('\n'); else { open = el('p'); box.append(open); }
+        inline(open, line);
+      } else {
+        if (kind !== next) { open = el(next); box.append(open); }
+        const li = el('li');
+        inline(li, (ul || ol)[1]);
+        open.append(li);
+      }
+      kind = next;
+    }
+    return box;
+  }
+  /** Word diff: [[-1 removed | 0 same | 1 added, text], ...] */
+  function diff(a, b) {
+    const A = a.match(/\s+|[^\s]+/g) || [];
+    const B = b.match(/\s+|[^\s]+/g) || [];
+    let s = 0;
+    while (s < A.length && s < B.length && A[s] === B[s]) s++;
+    let e = 0;
+    while (e < A.length - s && e < B.length - s && A[A.length - 1 - e] === B[B.length - 1 - e]) e++;
+    const x = A.slice(s, A.length - e);
+    const y = B.slice(s, B.length - e);
+    const mid = [];
+    const add = (k, w) => { const l = mid[mid.length - 1]; if (l && l[0] === k) l[1] += w; else mid.push([k, w]); };
+    if (x.length * y.length > 1500000) { if (x.length) add(-1, x.join('')); if (y.length) add(1, y.join('')); } else {
+      const w = y.length + 1;
+      const L = new Uint16Array((x.length + 1) * w);
+      for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) {
+        L[i * w + j] = x[i] === y[j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+      }
+      let i = 0;
+      let j = 0;
+      while (i < x.length || j < y.length) {
+        if (i < x.length && j < y.length && x[i] === y[j]) { add(0, x[i]); i++; j++; }
+        else if (i < x.length && (j >= y.length || L[(i + 1) * w + j] >= L[i * w + j + 1])) add(-1, x[i++]);
+        else add(1, y[j++]);
+      }
+    }
+    return [[0, A.slice(0, s).join('')]].concat(mid, [[0, A.slice(A.length - e).join('')]]).filter((p) => p[1]);
+  }
+  function diffNode(before, after) {
+    const box = el('div', 'sc-value');
+    const parts = diff(before, after);
+    parts.forEach(([k, s], n) => {
+      if (k) { box.append(el(k > 0 ? 'ins' : 'del', '', s)); return; }
+      const first = n === 0;
+      const last = n === parts.length - 1;
+      if (s.length < 240) { box.append(s); return; }
+      if (!first) box.append(s.slice(0, 80));
+      box.append(el('span', 'sc-skip', ' \u2026 '));
+      if (!last) box.append(s.slice(-80));
+    });
+    return box;
+  }
+  const asText = (f, v) => (f === 'active' ? t(v ? 'yes' : 'no') : Array.isArray(v) ? v.join(LISTS.includes(f) ? '\n\n\u2014\u2014\u2014\n\n' : ', ') : v === null || v === undefined ? '' : String(v));
+  function clampable(box, text, key) {
+    const v = el('div', 'sc-value', text);
+    box.append(v);
+    if (text.length < 320 && text.split('\n').length <= 5) return;
+    const more = button('sc-link', '', () => { opened[key] = !opened[key]; paint(); });
+    const paint = () => {
+      v.classList.toggle('sc-clamp', !opened[key]);
+      more.textContent = t(opened[key] ? 'card.less' : 'card.more');
+      more.setAttribute('aria-expanded', String(!!opened[key]));
+    };
+    paint();
+    box.append(more);
+  }
+
+  // -------------------------------------------------------------- cards
+  const keyOf = (card) => state.id + '/' + card.id;
+  const fieldsOf = (card) => ORDER.filter((f) => card.fields && f in card.fields && !(f === 'name' && card.op === 'create'));
+
+  function entryView(e, mark, before, key) {
+    const box = el('div', 'sc-entry');
+    const head = el('div', 'sc-entry-name', e.name || t('entry.unnamed'));
+    if (mark) head.append(el('span', 'sc-entry-mark', t('entry.' + mark)));
+    box.append(head);
+    const facts = (x) => [x.strategy === 'constant' ? t('entry.always') : t('entry.keys', { list: (x.keywords || []).join(', ') })]
+      .concat(x.secondaryKeywords && x.secondaryKeywords.length ? t('entry.second', { list: x.secondaryKeywords.join(', ') }) : [])
+      .concat(x.enabled === false ? t('entry.off') : []).join(' \u00B7 ');
+    const keys = el('div', 'sc-keys');
+    if (before && facts(before) !== facts(e)) keys.append(...diffNode(facts(before), facts(e)).childNodes);
+    else keys.textContent = facts(e);
+    keys.classList.add('sc-value');
+    box.append(keys);
+    if (before) {
+      const shown = ['name', 'content', 'keywords', 'secondaryKeywords', 'strategy', 'enabled'];
+      const other = Object.keys(e).filter((f) => !shown.includes(f) && JSON.stringify(e[f]) !== JSON.stringify(before[f]));
+      if (other.length) box.append(el('div', 'sc-keys', other.map((f) => f + ': ' + before[f] + ' \u2192 ' + e[f]).join(', ')));
+    }
+    if (before && before.content !== e.content) box.append(diffNode(String(before.content || ''), String(e.content || '')));
+    else clampable(box, String(e.content || ''), key);
+    return box;
+  }
+  function cardBody(card) {
+    const box = el('div', 'sc-fields');
+    if (card.op === 'chat') {
+      for (const c of card.changes) {
+        const row = el('div');
+        row.append(el('div', 'sc-label', t('chat.' + c.k)), el('div', 'sc-value', c.name || c.value || t('empty.value')));
+        box.append(row);
+      }
+      return box;
+    }
+    for (const f of fieldsOf(card)) {
+      const row = el('div');
+      row.append(el('div', 'sc-label', t('field.' + f)));
+      const now = asText(f, card.fields[f]);
+      if (card.op === 'update') row.append(diffNode(asText(f, card.before[f]), now));
+      else clampable(row, now, keyOf(card) + f);
+      box.append(row);
+    }
+    (card.entries || []).forEach((e, i) => box.append(entryView(e, '', null, keyOf(card) + 'e' + i)));
+    (card.ops || []).forEach((o, i) => box.append(entryView(o.entry || o.before, o.op, o.op === 'set' ? o.before : null, keyOf(card) + 'e' + i)));
+    return box;
+  }
+  function grow(area) {
+    area.style.height = 'auto';
+    area.style.height = Math.min(area.scrollHeight + 2, 420) + 'px';
+  }
+  function editor(box, label, value, onChange) {
+    const wrap = el('label');
+    wrap.append(el('div', 'sc-label', label));
+    const area = el('textarea', 'sc-input');
+    area.rows = 1;
+    area.value = value;
+    area.oninput = () => { onChange(area.value); grow(area); };
+    wrap.append(area);
+    box.append(wrap);
+    requestAnimationFrame(() => grow(area));
+  }
+  function startEdit(card) {
+    const d = { fields: {}, entries: {} };
+    for (const f of ORDER) if (card.fields && f in card.fields && f !== 'active') d.fields[f] = Array.isArray(card.fields[f]) && LISTS.includes(f) ? card.fields[f].slice() : asText(f, card.fields[f]);
+    const all = card.op === 'create' ? card.entries : (card.ops || []).map((o) => o.entry);
+    (all || []).forEach((e, i) => { if (e) d.entries[i] = { name: e.name || '', keywords: (e.keywords || []).join(', '), content: e.content || '' }; });
+    drafts[keyOf(card)] = d;
+    draw();
+  }
+  function editBody(card, d) {
+    const box = el('div', 'sc-fields');
+    for (const f of Object.keys(d.fields)) {
+      if (Array.isArray(d.fields[f])) d.fields[f].forEach((v, i) => editor(box, t('field.' + f) + ' ' + (i + 1), v, (x) => { d.fields[f][i] = x; }));
+      else editor(box, t('field.' + f), d.fields[f], (x) => { d.fields[f] = x; });
+    }
+    for (const i of Object.keys(d.entries)) {
+      const e = d.entries[i];
+      const wrap = el('div', 'sc-entry sc-edit-entry');
+      editor(wrap, t('entry.name'), e.name, (x) => { e.name = x; });
+      editor(wrap, t('entry.keywords'), e.keywords, (x) => { e.keywords = x; });
+      editor(wrap, t('entry.content'), e.content, (x) => { e.content = x; });
+      box.append(wrap);
+    }
+    return box;
+  }
+  function cardView(card) {
+    const key = keyOf(card);
+    const draft = card.status === 'pending' ? drafts[key] : null;
+    const box = el('article', 'sc-card');
+    const head = el('div', 'sc-card-head');
+    head.append(el('div', 'sc-kind' + (card.op === 'delete' ? ' sc-red' : ''), t('card.' + card.op + '.' + card.type)), el('div', 'sc-name', card.name));
+    box.append(head);
+    if (card.status !== 'replaced' && card.status !== 'discarded') {
+      if (card.op !== 'delete') box.append(draft ? editBody(card, draft) : cardBody(card));
+      if (card.duplicate && card.status === 'pending') box.append(el('p', 'sc-hint', t('card.duplicate')));
+    }
+    if (card.notice) {
+      const n = el('p', 'sc-notice', t('notice.' + card.notice.code, card.notice.params || {}));
+      n.setAttribute('role', 'alert');
+      if (card.notice.detail) n.append(el('span', 'sc-detail', ' ' + card.notice.detail));
+      box.append(n);
+    }
+    const bar = el('div', 'sc-actions');
+    if (draft) {
+      bar.append(
+        button('sc-btn sc-main', t('card.editDone'), () => { sent[key] = draft; delete drafts[key]; cmd('edit', { id: card.id, fields: draft.fields, entries: draft.entries }); }),
+        button('sc-btn', t('card.editCancel'), () => { delete drafts[key]; draw(); }));
+    } else if (card.status === 'pending') {
+      const force = !!(card.notice && card.notice.code === 'conflict');
+      bar.append(button('sc-btn sc-main' + (card.op === 'delete' ? ' sc-red' : ''), t(force ? 'card.saveAnyway' : 'card.do.' + card.op), () => cmd('save', { id: card.id, force })));
+      const editable = card.op !== 'chat' && card.op !== 'delete' && (Object.keys(card.fields).some((f) => f !== 'active') || (card.ops || []).some((o) => o.entry));
+      if (editable) bar.append(button('sc-btn', t('card.edit'), () => startEdit(card)));
+      bar.append(button('sc-btn', t('card.discard'), () => cmd('discard', { id: card.id })));
+    } else {
+      const key2 = card.status === 'saved' ? 'state.saved.' + card.op : 'state.' + card.status;
+      const label = el('span', 'sc-state', t(key2));
+      label.setAttribute('role', 'status');
+      bar.append(label);
+      if (card.status === 'saved') {
+        if (card.op === 'update' || card.undo) bar.append(button('sc-btn', t('card.undo'), () => cmd('undo', { id: card.id })));
+        if (card.op === 'delete') bar.append(button('sc-btn', t('card.recycle'), () => go('/recently-deleted')));
+        const id = card.resultId || (card.op === 'update' && card.targetId);
+        if (id) bar.append(button('sc-btn', t('card.open'), () => go('/' + card.type + 's/' + id + '/edit')));
+      }
+    }
+    box.append(bar);
+    return box;
+  }
+
+  // -------------------------------------------------------------- conversation
+  function itemView(x) {
+    if (x.t === 'user') return el('div', 'sc-user', x.text);
+    if (x.t === 'error') {
+      const box = el('div', 'sc-error');
+      box.setAttribute('role', 'alert');
+      box.append(el('p', '', t('error.' + x.code)));
+      if (x.detail) box.append(el('div', 'sc-detail', x.detail));
+      const row = el('div');
+      row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+      if (x.code === 'noConnection') row.append(button('sc-btn', t('error.setup'), () => go('/providers/chat')));
+      row.append(button('sc-btn', t('retry'), () => cmd('retry')));
+      box.append(row);
+      return box;
+    }
+    const box = el('div', 'sc-ai');
+    for (const p of x.parts) {
+      if (p.k === 'text') box.append(prose(p.text));
+      else if (p.k === 'card') box.append(cardView(p.card));
+      else {
+        const what = p.type ? t('type.' + p.type) : '';
+        box.append(el('div', 'sc-tool', t(p.op === 'get' ? 'tool.get' : p.op === 'list' ? 'tool.list.' + p.type : 'tool.chat', { type: what, name: p.label, count: p.label })));
+      }
+    }
+    return box;
+  }
+  function emptyView() {
+    const box = el('div', 'sc-empty');
+    box.append(el('h3', '', t('empty.title')), el('p', '', t('empty.text')));
+    const starts = el('div', 'sc-starts');
+    for (const k of ['character', 'persona', 'lorebook', 'improve']) {
+      starts.append(button('sc-row', t('start.' + k), () => {
+        input.value = t('start.' + k + '.text');
+        fit();
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }));
+    }
+    box.append(starts);
+    return box;
+  }
+  function pastView() {
+    past.replaceChildren();
+    if (!state.sessions.length) { past.append(el('p', '', t('past.empty'))); return; }
+    const box = el('div', 'sc-starts');
+    for (const x of state.sessions) {
+      const row = el('div', 'sc-past' + (x.id === state.id ? ' sc-now' : ''));
+      const open = button('sc-row', '', () => { showPast = false; askDelete = null; if (x.id !== state.id) cmd('open', { id: x.id }); draw(); });
+      open.append(el('span', 'sc-past-title', x.title || t('past.untitled')), el('span', 'sc-past-date', new Date(x.updated).toLocaleString(tavo.plugin.i18n.locale || undefined, { dateStyle: 'medium', timeStyle: 'short' })));
+      row.append(open);
+      if (askDelete === x.id) {
+        const sure = button('sc-btn sc-main sc-red', t('past.sure'), () => { askDelete = null; cmd('remove', { id: x.id }); });
+        sure.style.cssText = 'margin:8px';
+        row.append(sure);
+      } else {
+        const del = button('sc-icon', '', () => { askDelete = x.id; pastView(); });
+        del.setAttribute('aria-label', t('past.delete', { title: x.title }));
+        del.append(icon('M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12'));
+        row.append(del);
+      }
+      box.append(row);
+    }
+    past.append(box);
+  }
+  function busyText() {
+    const secs = Math.max(0, Math.round((Date.now() - state.status.since) / 1000));
+    return t('busy.' + state.status.k) + (secs >= 5 ? ' ' + t('busy.time', { secs }) : '');
+  }
+
+  function draw() {
+    if (!state) return;
+    const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+    const changed = seenSession !== state.id;
+    if (changed) { nodes = new Map(); seenSession = state.id; }
+
+    root.setAttribute('aria-label', t('plugin.name'));
+    $('title').textContent = showPast ? t('head.history') : state.title || t('plugin.name');
+    for (const k of ['new', 'history', 'settings', 'close']) { $(k).setAttribute('aria-label', t('head.' + k)); $(k).title = t('head.' + k); }
+    $('history').setAttribute('aria-pressed', String(showPast));
+    list.hidden = showPast;
+    past.hidden = !showPast;
+    $('foot').hidden = showPast;
+    if (showPast) pastView();
+
+    // Only items that changed are rebuilt, so focus and expanded texts survive.
+    const next = new Map();
+    let newest = null;
+    for (const x of state.items) {
+      const editing = x.t === 'ai' ? x.parts.filter((p) => p.k === 'card' && drafts[keyOf(p.card)]).map((p) => p.card.id).join() : '';
+      const sig = JSON.stringify(x) + '|' + editing;
+      const old = nodes.get(x.i);
+      const hit = old && old.sig === sig ? old : { sig, node: itemView(x) };
+      if (!old) newest = hit.node;
+      next.set(x.i, hit);
+    }
+    nodes = next;
+    const want = [...next.values()].map((n) => n.node);
+    if (!state.items.length) want.push(emptyView());
+    if (state.busy && state.status) {
+      const b = el('div', 'sc-busy', busyText());
+      b.setAttribute('role', 'status');
+      want.push(b);
+    } else if (state.canRetry && state.items[state.items.length - 1].t !== 'error') {
+      want.push(button('sc-btn', t('retry'), () => cmd('retry')));
+      want[want.length - 1].style.alignSelf = 'flex-start';
+    }
+    want.forEach((n, i) => { if (list.children[i] !== n) list.insertBefore(n, list.children[i] || null); });
+    while (list.children.length > want.length) list.lastChild.remove();
+
+    input.placeholder = t('input.placeholder');
+    input.setAttribute('aria-label', t('input.placeholder'));
+    drawSend();
+    if (changed) scroll.scrollTop = scroll.scrollHeight;
+    else if (newest && atEnd) {
+      // Show a long answer from its start.
+      if (newest.offsetHeight > scroll.clientHeight * 0.8) scroll.scrollTop = newest.offsetTop - list.offsetTop - 12;
+      else scroll.scrollTop = scroll.scrollHeight;
+    } else if (atEnd && state.busy) scroll.scrollTop = scroll.scrollHeight;
+
+    clearInterval(ticker);
+    if (state.busy) ticker = setInterval(() => { const b = list.querySelector('.sc-busy'); if (b && state.status) b.textContent = busyText(); }, 1000);
+  }
+  function drawSend() {
+    const b = $('send');
+    const busy = !!(state && state.busy);
+    b.setAttribute('aria-label', t(busy ? 'input.stop' : 'input.send'));
+    b.title = t(busy ? 'input.stop' : 'input.send');
+    b.disabled = !busy && !input.value.trim();
+    b.replaceChildren(icon(busy ? STOP : SEND));
+  }
+  function fit() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight + 2, 180) + 'px';
+    drawSend();
+  }
+  function submit() {
+    if (!state || state.busy || !input.value.trim()) return;
+    cmd('send', { text: input.value });
+    input.value = '';
+    fit();
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  // -------------------------------------------------------------- events
+  $('send').onclick = () => (state && state.busy ? cmd('stop') : submit());
+  input.oninput = fit;
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); submit(); }
+  };
+  $('new').onclick = () => { showPast = false; cmd('new'); draw(); };
+  $('history').onclick = () => { showPast = !showPast; askDelete = null; draw(); };
+  $('settings').onclick = () => go('/plugins/' + PLUGIN_ID + '/settings');
+  $('close').onclick = () => { root.hidden = true; };
+  tavo.plugin.on('scribe-open', () => { applyTheme(); root.hidden = false; showPast = false; cmd('hello'); draw(); fit(); scroll.scrollTop = scroll.scrollHeight; });
+  tavo.plugin.on('scribe-state', (s) => {
+    state = s;
+    for (const x of s.items) for (const p of x.parts || []) {
+      const key = p.k === 'card' && keyOf(p.card);
+      if (!key || !sent[key]) continue;
+      // A rejected edit goes back into the form instead of being lost.
+      if (p.card.notice && /^need/.test(p.card.notice.code)) drafts[key] = sent[key];
+      delete sent[key];
+    }
+    draw();
+  });
+  tavo.plugin.i18n.onChange(() => { nodes = new Map(); draw(); });
+  applyTheme();
+  cmd('hello');
+})();
+</script>

@@ -1,0 +1,58 @@
+name: Test and release
+
+# Every push and pull request is tested. On main, a version in plugin/manifest.json
+# that has no release yet is published as a GitHub release with the .tpg attached.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scribe
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm run build
+      - name: Publish if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./plugin/manifest.json').version")
+          tag="v$version"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag is already released. Raise the version in plugin/manifest.json to publish a new one." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          flags=()
+          case "$version" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$tag" "dist/scribe-$version.tpg" --title "Scribe $version" \
+            --notes-file dist/notes.md --target "$GITHUB_SHA" "${flags[@]}"
