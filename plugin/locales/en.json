@@ -3,7 +3,7 @@
   "actions.open": "Open Scribe",
   "settings.extra": "Standing instructions",
   "settings.extra.info": "Scribe follows these in every conversation, for example a card format or a writing language.",
-  "settings.extra.hint": "Example: write every card in Indonesian, third person.",
+  "settings.extra.hint": "Example: write every card in third person, present tense.",
   "settings.theme": "Colours",
   "settings.theme.auto": "Follow the chat",
   "settings.theme.light": "Light",

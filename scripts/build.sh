@@ -8,7 +8,7 @@ rm -rf dist && mkdir dist
 (cd plugin && zip -qrX "$file" manifest.json entry.js cover.png icons locales ui)
 node - > dist/notes.md <<'JS'
 const key = require('./plugin/manifest.json').releaseNotes.$t;
-const text = (l) => require('./plugin/locales/' + l + '.json')[key];
-console.log(`${text('en')}\n\n**Bahasa Indonesia**\n\n${text('id')}\n\n---\n\nDownload the \`.tpg\` file below, then in Tavo open **More → Plugins → Install → Import plugin from file**.`);
+const text = require('./plugin/locales/en.json')[key];
+console.log(`${text}\n\n---\n\nDownload the \`.tpg\` file below, then in Tavo open **More → Plugins → Install → Import plugin from file**.`);
 JS
 echo "$file"
