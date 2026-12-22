@@ -1,8 +1,8 @@
 # Scribe
 
-Plugin [Tavo](https://docs.tavoai.dev/) untuk membuat dan mengelola karakter, persona, dan lorebook lewat obrolan dengan asisten AI.
+![Scribe: buat karakter, persona, dan lorebook Tavo sambil ngobrol](docs/banner.png)
 
-<img src="docs/screenshot.png" width="300" alt="Kartu usulan perubahan lorebook di Scribe">
+Plugin [Tavo](https://docs.tavoai.dev/) untuk membuat dan mengelola karakter, persona, dan lorebook lewat obrolan dengan asisten AI.
 
 - Menulis draf karakter, persona, dan lorebook dari deskripsi singkat
 - Mengubah item yang sudah ada, dengan penanda beda per kata
@@ -10,6 +10,14 @@ Plugin [Tavo](https://docs.tavoai.dev/) untuk membuat dan mengelola karakter, pe
 - Memasang lorebook, persona, dan karakter ke chat yang terbuka
 
 Setiap perubahan muncul dulu sebagai kartu. Library tidak berubah sebelum kartunya disimpan.
+
+## Tampilan
+
+| Membuat | Mengubah | Mengelola |
+|---|---|---|
+| <img src="docs/screen-buat.png" width="250" alt="Kartu karakter baru"> | <img src="docs/screen-ubah.png" width="250" alt="Perubahan lorebook ditandai per kata"> | <img src="docs/screen-kelola.png" width="250" alt="Kartu untuk memasang persona dan lorebook ke chat"> |
+
+Contoh percakapan di gambar dibuat untuk demo.
 
 ## Pasang
 
@@ -35,6 +43,7 @@ GitHub Actions menjalankan tes, mengemas `.tpg`, lalu membuat tag dan rilisnya. 
 | `plugin/entry.js` | Mesin agent: prompt, pembacaan library, penyimpanan |
 | `plugin/ui/panel.html` | Tampilan obrolan dan kartu |
 | `plugin/locales/` | Teks bahasa Inggris dan Indonesia |
+| `docs/`, `scripts/art.js` | Banner, screenshot, dan skrip pembuatnya |
 | `tests/` | Tes dengan Tavo dan jawaban AI tiruan |
 
 ```bash
@@ -42,4 +51,5 @@ npm ci
 npx playwright install chromium
 npm test
 npm run build   # hasilnya di dist/
+npm run art     # gambar ulang ikon, cover, banner, dan screenshot
 ```

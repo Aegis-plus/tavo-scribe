@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/engine.test.js && node tests/ui.test.js",
-    "build": "scripts/build.sh"
+    "build": "scripts/build.sh",
+    "art": "node scripts/art.js"
   },
   "devDependencies": {
     "playwright": "1.63.0"
