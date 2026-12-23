@@ -11,7 +11,7 @@
   "settings.replyTokens": "Panjang jawaban maksimal (token)",
   "settings.replyTokens.info": "Isi 0 untuk memakai batas dari koneksi chat. Turunkan jika model melaporkan error batas token.",
   "settings.historySize": "Ingatan percakapan (ribu karakter)",
-  "settings.historySize.info": "Seberapa banyak percakapan Scribe yang dikirim di setiap permintaan. Makin besar, makin banyak token terpakai.",
+  "settings.historySize.info": "Seberapa banyak percakapan Scribe, termasuk item yang dibaca, yang dikirim di setiap permintaan. Makin besar, makin banyak token terpakai.",
   "settings.timeout": "Batas waktu menunggu jawaban (detik)",
   "settings.timeout.info": "Naikkan untuk model yang lambat atau model reasoning.",
   "head.new": "Percakapan baru",
@@ -139,5 +139,5 @@
   "chat.title": "Judul chat",
   "chat.scenario": "Skenario khusus chat ini",
   "plugin.description": "Buat dan kelola karakter, persona, dan lorebook lewat obrolan dengan asisten AI di dalam Tavo.\n\n## Fungsinya\n\n- Menulis draf karakter, persona, dan lorebook dari deskripsi singkat\n- Membaca item yang sudah kamu punya dan menyarankan perubahan, lengkap dengan penanda beda per kata\n- Mengubah chat roleplay yang sedang terbuka menjadi lorebook\n- Memasang lorebook, persona, dan karakter ke chat yang terbuka\n\n## Kamu yang memutuskan\n\nSetiap perubahan muncul dulu sebagai kartu. Simpan, edit, atau buang. Perubahan yang sudah disimpan bisa diurungkan. Tavo juga bisa meminta konfirmasi.\n\n## Perlu diketahui\n\n- Buka dari menu **+** atau sidebar kanan. Chat harus memakai **Advanced Rendering**.\n- Scribe memakai model AI dari chat yang terbuka, dan setiap permintaan memakai token. Item dan pesan yang dibaca Scribe dikirim ke model itu.\n- Hasil bergantung pada modelnya. Model kecil bisa keliru saat menulis kartu panjang.",
-  "releaseNotes.1_0_0": "Rilis pertama: buat, edit, dan kelola karakter, persona, dan lorebook lewat obrolan."
+  "releaseNotes.1_0_1": "- Diperbaiki: Scribe lupa permintaanmu setelah membaca karakter, lorebook, atau chat yang panjang\n- Scribe sekarang hanya membaca yang dibutuhkan permintaanmu\n- Teks panjang dipendekkan secara merata saat ingatan percakapan penuh, dan ingatan bawaannya lebih besar"
 }

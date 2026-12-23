@@ -11,7 +11,7 @@
   "settings.replyTokens": "Longest answer (tokens)",
   "settings.replyTokens.info": "Set 0 to use the limit of your chat connection. Lower this if your model reports a token limit error.",
   "settings.historySize": "Conversation memory (thousand characters)",
-  "settings.historySize.info": "How much of the Scribe conversation is sent with each request. More memory costs more tokens.",
+  "settings.historySize.info": "How much of the Scribe conversation, including the items it reads, is sent with each request. More memory costs more tokens.",
   "settings.timeout": "Wait for an answer (seconds)",
   "settings.timeout.info": "Raise this for slow or reasoning models.",
   "head.new": "New conversation",
@@ -139,5 +139,5 @@
   "chat.title": "Chat title",
   "chat.scenario": "Scenario for this chat",
   "plugin.description": "Create and manage characters, personas and lorebooks by chatting with an AI assistant inside Tavo.\n\n## What it does\n\n- Drafts characters, personas and lorebooks from a short description\n- Reads items you already have and suggests changes, with the difference marked word by word\n- Turns the current roleplay chat into a lorebook\n- Adds lorebooks, personas and characters to the open chat\n\n## You stay in control\n\nEvery change appears as a card first. Save it, edit it or discard it. Saved changes can be undone. Tavo may also ask you to confirm.\n\n## Good to know\n\n- Open it from the **+** menu or the right sidebar. The chat needs **Advanced Rendering**.\n- It uses the AI model of the open chat, and every request uses tokens. Items and messages that Scribe reads are sent to that model.\n- Results depend on the model. Small models may make mistakes with long cards.",
-  "releaseNotes.1_0_0": "First release: create, edit and manage characters, personas and lorebooks by chatting."
+  "releaseNotes.1_0_1": "- Fixed: Scribe forgot your request after reading long characters, lorebooks or chats\n- Scribe now reads only what your request needs\n- Long texts are shortened evenly when the conversation memory is full, and the default memory is larger"
 }

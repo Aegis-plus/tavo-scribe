@@ -150,3 +150,60 @@ test('release: strict version, and release notes written for it', () => {
   assert.match(m.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/);
   assert.equal(m.releaseNotes.$t, 'releaseNotes.' + m.version.replace(/[.-]/g, '_'));
 });
+
+const long = (n, w) => (w + ' ').repeat(Math.ceil(n / (w.length + 1))).slice(0, n);
+function bigLibrary(f) {
+  f.db.character[12].description = 'CHARSTART ' + long(30000, 'tea');
+  f.db.lorebook[3].entries[0].content = 'LORESTART ' + long(20000, 'fog');
+  f.db.messages = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, role: 'user', content: long(3000, 'story' + i) }));
+}
+const readAll = () => [tool('get', arg('type', 'character') + arg('target', '12')), tool('get', arg('type', 'lorebook') + arg('target', '3')), tool('read_chat', arg('count', '60'))];
+
+test('the request survives reading a whole library', async () => {
+  const f = await start({ replies: readAll().concat('Done.') });
+  bigLibrary(f);
+  await f.cmd('send', { text: 'Find contradictions about the REDLANTERN' });
+  assert.equal(f.log.prompts.length, 4);
+  for (const p of f.log.prompts) assert.ok(p.includes('REDLANTERN'), 'request missing from prompt');
+  const last = f.log.prompts[3];
+  assert.ok(last.length - last.lastIndexOf('REDLANTERN') < 1500, 'request is repeated near the end');
+  assert.ok(last.includes('CHARSTART') && last.includes('LORESTART') && last.includes('Latest '), 'every result is still represented');
+});
+
+test('small memory: results share the room, short ones stay whole, cuts are marked', async () => {
+  const f = await start({ config: { historySize: 10 }, replies: [readAll().join('') + tool('get', arg('type', 'persona') + arg('target', '5')), 'Done.'] });
+  bigLibrary(f);
+  await f.cmd('send', { text: 'REDLANTERN' });
+  const p = f.log.prompts[1];
+  assert.ok(p.includes('CHARSTART') && p.includes('LORESTART') && p.includes('Latest ') && p.includes('A detective.</field>'));
+  assert.equal(p.split('(Cut here:').length - 1, 3);
+  assert.ok(p.length < f.log.prompts[0].length + 13000, 'stays near the memory limit');
+});
+
+test('long conversations keep earlier requests and never repeat a finished one', async () => {
+  const f = await start({ config: { historySize: 10 }, replies: Array.from({ length: 12 }, (_, i) => long(3000, 'answer' + i)) });
+  for (let i = 0; i < 12; i++) await f.cmd('send', { text: 'wish number ' + i + '.' });
+  const p = f.log.prompts[11];
+  for (let i = 0; i < 12; i++) assert.ok(p.includes('wish number ' + i + '.'), 'wish ' + i);
+  assert.ok(!p.includes('answer2 ') && p.includes('answer10 ') && !p.includes('<request>'));
+});
+
+test('a follow-up still sees what was read, and the last step must answer', async () => {
+  const f = await start({ replies: [tool('get', arg('type', 'lorebook') + arg('target', '3')), 'Read it.', 'Sure.'].concat(Array(7).fill(tool('list', arg('type', 'persona'))), 'Final.') });
+  await f.cmd('send', { text: 'read' }); await f.cmd('send', { text: 'now shorten it' });
+  assert.ok(f.log.prompts[2].includes('Thick fog.'));
+  await f.cmd('send', { text: 'loop' });
+  assert.match(f.log.prompts.at(-1), /used all your lookups/); assert.doesNotMatch(f.log.prompts.at(-2), /used all your lookups/);
+  assert.equal(f.state.items.at(-1).parts[0].text, 'Final.');
+});
+
+test('conversations saved by 1.0.0 still work', async () => {
+  const a = await start({ replies: [tool('get', arg('type', 'persona') + arg('target', '5')), 'ok'] });
+  await a.cmd('send', { text: 'read' });
+  for (const n of Object.keys(a.files)) {
+    const d = JSON.parse(a.files[n]); if (!d.items) continue;
+    d.items.forEach((x) => { if (x.list) { x.text = x.list.join('\n\n'); delete x.list; } }); a.files[n] = JSON.stringify(d);
+  }
+  const b = await start({ files: a.files, replies: ['hi'] });
+  await b.cmd('send', { text: 'next' }); assert.ok(b.log.prompts[0].includes('A detective.')); assert.equal(b.state.items.at(-1).t, 'ai');
+});
