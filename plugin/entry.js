@@ -382,7 +382,54 @@
   }
 
   // ---------------------------------------------------------------- model
-  const fail = (code, detail) => { const e = new Error(detail || code); e.scribe = code; return e; };
+  const fail = (code, detail) => { const e = new Error(detail || code); e.scribe = code; e.detail = detail || ''; return e; };
+  const setting = (key) => String(tavo.plugin.config.get(key) || '').trim();
+  const ownModel = () => setting('modelSource') === 'own';
+  let aborter = null;
+
+  function apiAddress() {
+    let url = setting('apiUrl');
+    if (!url || !setting('apiModel')) throw fail('apiSetup');
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    url = url.replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(url)) return url;
+    if (/^https?:\/\/[^/]+$/i.test(url)) url += '/v1';
+    return url + '/chat/completions';
+  }
+  /** Asks an OpenAI-compatible service, for users who want another model than the chat's. */
+  async function generateOwn(prompt, tokens) {
+    const url = apiAddress();
+    const key = setting('apiKey').replace(/^Bearer\s+/i, '');
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers.Authorization = 'Bearer ' + key;
+    // Services disagree on the name of the length limit, and some refuse high values.
+    const limits = tokens ? [{ max_tokens: tokens }, { max_completion_tokens: tokens }, {}] : [{}];
+    aborter = new AbortController();
+    const signal = aborter.signal;
+    for (let i = 0; ; i++) {
+      let res;
+      let text;
+      try {
+        const body = JSON.stringify(Object.assign({ model: setting('apiModel'), messages: [{ role: 'user', content: prompt }], stream: false }, limits[i]));
+        res = await fetch(url, { method: 'POST', headers, body, signal });
+        text = await res.text();
+      } catch (e) { throw fail('apiBlocked', new RegExp('^https?://[^/]+').exec(url)[0]); }
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { /* handled as a bad answer below */ }
+      const problem = data && (data.error || (!res.ok && (data.message || data.detail)));
+      if (res.ok && data && !problem) {
+        const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        return Array.isArray(content) ? content.map((c) => c.text || '').join('') : content || '';
+      }
+      if ((res.status === 400 || res.status === 422) && i < limits.length - 1 && /max_(completion_)?tokens/i.test(text)) continue;
+      let detail = problem ? String(problem.message || (typeof problem === 'string' ? problem : JSON.stringify(problem))) : '';
+      if (key) detail = detail.split(key).join('***');
+      detail = ('HTTP ' + res.status + (detail ? ': ' + detail : '')).slice(0, 300);
+      throw fail(res.status === 401 || res.status === 403 ? 'apiKey' : res.status === 404 || res.ok && !data ? 'apiModel' : res.status === 429 ? 'apiBusy' : 'failed', detail);
+    }
+  }
+
+  function abort() { if (aborter) { aborter.abort(); aborter = null; } }
 
   async function generate(prompt) {
     const seconds = Number(tavo.plugin.config.get('timeout')) || 180;
@@ -392,12 +439,13 @@
     let timer;
     const guard = new Promise((_, no) => { timer = setTimeout(() => no(fail('timeout')), seconds * 1000 + 3000); });
     try {
-      const out = await Promise.race([call(() => tavo.text.generate(prompt, options)), guard]);
+      const out = await Promise.race([ownModel() ? generateOwn(prompt, tokens) : call(() => tavo.text.generate(prompt, options)), guard]);
       return clean(decode(out == null ? '' : out));
-    } finally { clearTimeout(timer); }
+    } catch (e) { abort(); throw e; } finally { clearTimeout(timer); aborter = null; }
   }
   async function ask(s, alive, last) {
-    if (!(await call(() => tavo.text.isAvailable()))) throw fail('noConnection');
+    if (ownModel()) apiAddress();
+    else if (!(await call(() => tavo.text.isAvailable()))) throw fail('noConnection');
     let raw = await generate(await buildPrompt(s, last));
     if (!raw.trim()) throw fail('empty');
     for (let n = 0; isCut(raw) && alive(); n++) {
@@ -421,7 +469,7 @@
       let again = true;
       for (let step = 0; again; step++) {
         if (step >= MAX_STEPS) throw fail('steps');
-        status = { k: 'thinking', since };
+        status = { k: 'thinking', since, model: ownModel() ? setting('apiModel') : '' };
         push();
         const raw = await ask(s, alive, step === MAX_STEPS - 1);
         if (!alive()) return;
@@ -432,12 +480,12 @@
     } catch (e) {
       if (!alive()) return;
       const late = /tim(e|ed)[ _-]?out/i.test(String(e && (e.code || e.message)));
-      addItem(s, { t: 'error', code: (e && e.scribe) || (late ? 'timeout' : 'failed'), detail: e && e.scribe ? '' : String((e && e.message) || e).slice(0, 300) });
+      addItem(s, { t: 'error', code: (e && e.scribe) || (late ? 'timeout' : 'failed'), detail: e && e.scribe ? e.detail : String((e && e.message) || e).slice(0, 300) });
     } finally {
       if (alive()) { busy = false; status = null; persist(s); push(); }
     }
   }
-  function cancelRun() { runId++; busy = false; status = null; }
+  function cancelRun() { runId++; abort(); busy = false; status = null; }
 
   /** Runs the tool calls of one reply. Returns true if the model should continue. */
   async function handle(s, raw, alive, since) {

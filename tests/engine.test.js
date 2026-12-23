@@ -7,7 +7,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function start(opts) {
   const f = makeTavo(Object.assign({ catalogs: { en: cat('en') } }, opts));
   let state; f.tavo.plugin.on('scribe-state', (s) => { state = s; });
-  vm.runInNewContext(SRC, { tavo: f.tavo, setTimeout, clearTimeout, console });
+  vm.runInNewContext(SRC, { tavo: f.tavo, setTimeout, clearTimeout, console, AbortController, fetch: opts && opts.fetch });
   await wait(15);
   f.cmd = async (c, d) => { f.tavo.plugin.emit('scribe-cmd', Object.assign({ c }, d)); await wait(5); for (let i = 0; i < 400 && (state.busy || JSON.stringify(state).includes('"saving"')); i++) await wait(5); await wait(10); return state; };
   f.cards = () => state.items.flatMap((x) => (x.parts || []).filter((p) => p.k === 'card').map((p) => p.card));
@@ -206,4 +206,65 @@ test('conversations saved by 1.0.0 still work', async () => {
   }
   const b = await start({ files: a.files, replies: ['hi'] });
   await b.cmd('send', { text: 'next' }); assert.ok(b.log.prompts[0].includes('A detective.')); assert.equal(b.state.items.at(-1).t, 'ai');
+});
+
+const OWN = { modelSource: 'own', apiUrl: 'https://ai.test/api/v1/', apiModel: 'lab/big', apiKey: 'sk-SECRET', replyTokens: 9000 };
+function service(answers) {
+  const seen = [];
+  const fetch = async (url, o) => {
+    seen.push({ url, headers: o.headers, body: JSON.parse(o.body), signal: o.signal });
+    const a = answers.shift();
+    if (a === 'hang') return new Promise((_, no) => o.signal.addEventListener('abort', () => no(new Error('aborted'))));
+    if (a instanceof Error) throw a;
+    const [status, data] = a;
+    return { ok: status < 300, status, text: async () => (typeof data === 'string' ? data : JSON.stringify(data)) };
+  };
+  return { seen, fetch };
+}
+const says = (content) => [200, { choices: [{ message: { content } }] }];
+
+test('own model: used instead of the chat model, tools work, no chat connection needed', async () => {
+  const w = service([says(tool('get', arg('type', 'character') + arg('target', '12'))), says([{ type: 'text', text: 'Hi \u27E6user\u27E7' }])]);
+  const f = await start({ config: OWN, fetch: w.fetch, connected: false });
+  await f.cmd('send', { text: 'x' });
+  assert.equal(f.log.prompts.length, 0); assert.equal(f.state.items.at(-1).parts[0].text, 'Hi {{user}}');
+  assert.equal(w.seen[0].url, 'https://ai.test/api/v1/chat/completions');
+  assert.deepEqual([w.seen[0].headers.Authorization, w.seen[0].body.model, w.seen[0].body.max_tokens], ['Bearer sk-SECRET', 'lab/big', 9000]);
+  assert.match(w.seen[1].body.messages[0].content, /likes tea/);
+  assert.ok(!JSON.stringify(f.files).includes('SECRET'));
+});
+
+test('own model: length limit is renamed, then left out', async () => {
+  const no = [400, { error: { message: "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens'." } }];
+  const w = service([no, [400, { error: { message: 'max_completion_tokens is too large' } }], says('ok')]);
+  const f = await start({ config: OWN, fetch: w.fetch });
+  await f.cmd('send', { text: 'x' });
+  assert.deepEqual(w.seen.map((x) => [x.body.max_tokens, x.body.max_completion_tokens]), [[9000, undefined], [undefined, 9000], [undefined, undefined]]);
+  assert.equal(f.state.items.at(-1).t, 'ai');
+});
+
+test('own model: clear errors, key never shown', async () => {
+  const cases = [[[401, { error: { message: 'Bad key sk-SECRET' } }], 'apiKey'], [[404, { error: 'no model' }], 'apiModel'], [[200, '<html>'], 'apiModel'],
+    [[429, {}], 'apiBusy'], [[500, 'oops'], 'failed'], [[200, { error: { message: 'upstream' } }], 'failed'], [new TypeError('Failed to fetch'), 'apiBlocked'], [says(''), 'empty']];
+  const w = service(cases.map((c) => c[0]));
+  const f = await start({ config: OWN, fetch: w.fetch });
+  for (const [, code] of cases) { await f.cmd('send', { text: 'x' }); const e = f.state.items.at(-1); assert.equal(e.code, code); assert.ok(!e.detail.includes('SECRET')); }
+  f.opts.config = Object.assign({}, OWN, { apiModel: ' ' }); await f.cmd('retry'); assert.equal(f.state.items.at(-1).code, 'apiSetup');
+  assert.equal(f.log.prompts.length, 0, 'never falls back to the chat model silently');
+});
+
+test('own model: address forms, no key, and stop aborts the request', async () => {
+  const w = service([says('a'), says('b'), 'hang', says('c')]);
+  const f = await start({ config: Object.assign({}, OWN, { apiUrl: 'api.test', apiKey: '' }), fetch: w.fetch });
+  await f.cmd('send', { text: 'x' }); assert.equal(w.seen[0].url, 'https://api.test/v1/chat/completions'); assert.ok(!('Authorization' in w.seen[0].headers));
+  f.opts.config.apiUrl = 'http://localhost:1/x/chat/completions'; await f.cmd('send', { text: 'x' }); assert.equal(w.seen[1].url, 'http://localhost:1/x/chat/completions');
+  f.tavo.plugin.emit('scribe-cmd', { c: 'send', text: 'y' }); await wait(20); assert.equal(f.state.status.model, 'lab/big');
+  await f.cmd('stop'); assert.ok(w.seen[2].signal.aborted); assert.equal(f.state.items.at(-1).code, 'stopped');
+  await f.cmd('retry'); assert.equal(f.state.items.at(-1).t, 'ai');
+});
+
+test('every error and notice code has a text', () => {
+  const en = cat('en');
+  for (const [, k] of SRC.matchAll(/fail\('(\w+)'/g)) assert.ok(en['error.' + k] || en['notice.' + k], k);
+  for (const k of ['apiKey', 'apiModel', 'apiBusy', 'failed', 'stopped', 'timeout']) assert.ok(en['error.' + k], k);
 });

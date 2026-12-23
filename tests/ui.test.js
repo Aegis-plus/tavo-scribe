@@ -47,5 +47,18 @@ const replies = [
   const w = await open({ width: 1280, height: 800 }, false, [replies[0]]); await w.fill('#scribe-input', 'x'); await w.press('#scribe-input', 'Enter'); await w.waitForTimeout(200); await shot(w, '8-wide');
   assert.equal(await w.locator('.sc-card').count(), 1);
   const s = await open({ width: 320, height: 560 }, true, []); await s.evaluate(() => { F.opts.connected = false; }); await send(s, 'x'); await shot(s, '9-small');
+  // Another model through a real HTTP server with CORS, as a web view would call it.
+  let asked = '';
+  const server = require('http').createServer((q, a) => {
+    a.setHeader('Access-Control-Allow-Origin', '*'); a.setHeader('Access-Control-Allow-Headers', 'authorization,content-type');
+    if (q.method === 'OPTIONS') { a.writeHead(204); a.end(); return; }
+    let body = ''; q.on('data', (d) => { body += d; }); q.on('end', () => { asked = JSON.parse(body).model + ' ' + q.headers.authorization; a.end(JSON.stringify({ choices: [{ message: { content: 'Halo dari model lain' } }] })); });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const own = { modelSource: 'own', apiUrl: `http://127.0.0.1:${server.address().port}/v1`, apiModel: 'lab/big', apiKey: 'k' };
+  const o = await open(phone, false, [], own); await send(o, 'x'); assert.ok(await o.getByText('Halo dari model lain').count()); assert.equal(asked, 'lab/big Bearer k');
+  await o.evaluate(() => { F.opts.config.apiModel = ''; }); await send(o, 'y'); await o.getByRole('button', { name: 'Buka pengaturan' }).click(); await shot(o, '10-own-model');
+  assert.deepEqual(await o.evaluate(() => F.log.urls), ['tav://app/plugins/scribe.library-agent/settings']);
+  server.close();
   assert.deepEqual(problems, []); console.log('ui ok'); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

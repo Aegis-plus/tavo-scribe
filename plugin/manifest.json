@@ -4,13 +4,13 @@
   "name": {
     "$t": "plugin.name"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Aegis-plus",
   "description": {
     "$t": "plugin.description"
   },
   "releaseNotes": {
-    "$t": "releaseNotes.1_0_1"
+    "$t": "releaseNotes.1_1_0"
   },
   "localization": {
     "defaultLocale": "en",
@@ -24,7 +24,8 @@
   "permissions": [
     "generate",
     "message",
-    "file"
+    "file",
+    "network"
   ],
   "contributes": {
     "inputActions": [
@@ -53,6 +54,73 @@
     ],
     "settings": {
       "schema": [
+        {
+          "key": "modelSource",
+          "type": "select",
+          "label": {
+            "$t": "settings.modelSource"
+          },
+          "description": {
+            "$t": "settings.modelSource.info"
+          },
+          "default": "chat",
+          "options": [
+            {
+              "value": "chat",
+              "label": {
+                "$t": "settings.modelSource.chat"
+              }
+            },
+            {
+              "value": "own",
+              "label": {
+                "$t": "settings.modelSource.own"
+              }
+            }
+          ]
+        },
+        {
+          "key": "apiUrl",
+          "type": "text",
+          "label": {
+            "$t": "settings.apiUrl"
+          },
+          "description": {
+            "$t": "settings.apiUrl.info"
+          },
+          "placeholder": {
+            "$t": "settings.apiUrl.hint"
+          },
+          "default": ""
+        },
+        {
+          "key": "apiModel",
+          "type": "text",
+          "label": {
+            "$t": "settings.apiModel"
+          },
+          "description": {
+            "$t": "settings.apiModel.info"
+          },
+          "placeholder": {
+            "$t": "settings.apiModel.hint"
+          },
+          "default": ""
+        },
+        {
+          "key": "apiKey",
+          "type": "text",
+          "label": {
+            "$t": "settings.apiKey"
+          },
+          "description": {
+            "$t": "settings.apiKey.info"
+          },
+          "placeholder": {
+            "$t": "settings.apiKey.hint"
+          },
+          "default": ""
+        },
         {
           "key": "extra",
           "type": "textarea",

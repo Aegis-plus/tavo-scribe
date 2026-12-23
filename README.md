@@ -25,7 +25,17 @@ The conversations shown are demo examples.
 2. In Tavo, open **More → Plugins → Install → Import plugin from file**.
 3. Open a chat that uses **Advanced Rendering**, then tap **+ → Open Scribe**.
 
-Scribe uses the AI model of the open chat. Items and messages it reads are sent to that model.
+Items and messages Scribe reads are sent to the AI model it uses.
+
+## Use a different model
+
+By default Scribe uses the model of the open chat. To give it its own:
+
+1. In Scribe, open settings and set **Model for Scribe** to **Another model**.
+2. Enter the API address, for example `https://openrouter.ai/api/v1`, and the exact model ID.
+3. Enter your API key.
+
+Any OpenAI-compatible service that accepts requests from web apps works. The key is stored in the plugin settings, where it stays visible, and is sent only to that address.
 
 ## Release a new version
 

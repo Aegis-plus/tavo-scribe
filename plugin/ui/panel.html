@@ -173,6 +173,8 @@
   const cmd = (c, data) => tavo.plugin.emit('scribe-cmd', Object.assign({ c }, data || {}));
   const go = (path) => Promise.resolve(tavo.utils.openUrl('tav://app' + path)).catch(() => tavo.utils.toast(t('error.link')));
 
+  const openSettings = () => go('/plugins/' + PLUGIN_ID + '/settings');
+
   // -------------------------------------------------------------- theme
   function applyTheme() {
     let mode = tavo.plugin.config.get('theme');
@@ -423,6 +425,7 @@
       const row = el('div');
       row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
       if (x.code === 'noConnection') row.append(button('sc-btn', t('error.setup'), () => go('/providers/chat')));
+      if (/^api/.test(x.code)) row.append(button('sc-btn', t('error.settings'), openSettings));
       row.append(button('sc-btn', t('retry'), () => cmd('retry')));
       box.append(row);
       return box;
@@ -478,7 +481,7 @@
   }
   function busyText() {
     const secs = Math.max(0, Math.round((Date.now() - state.status.since) / 1000));
-    return t('busy.' + state.status.k) + (secs >= 5 ? ' ' + t('busy.time', { secs }) : '');
+    return (state.status.model ? t('busy.with', { model: state.status.model }) : t('busy.' + state.status.k)) + (secs >= 5 ? ' ' + t('busy.time', { secs }) : '');
   }
 
   function draw() {
@@ -563,7 +566,7 @@
   };
   $('new').onclick = () => { showPast = false; cmd('new'); draw(); };
   $('history').onclick = () => { showPast = !showPast; askDelete = null; draw(); };
-  $('settings').onclick = () => go('/plugins/' + PLUGIN_ID + '/settings');
+  $('settings').onclick = openSettings;
   $('close').onclick = () => { root.hidden = true; };
   tavo.plugin.on('scribe-open', () => { applyTheme(); root.hidden = false; showPast = false; cmd('hello'); draw(); fit(); scroll.scrollTop = scroll.scrollHeight; });
   tavo.plugin.on('scribe-state', (s) => {
